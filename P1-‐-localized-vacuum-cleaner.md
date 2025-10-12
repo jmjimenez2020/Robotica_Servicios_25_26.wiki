@@ -184,21 +184,52 @@ This optimization ensures that the robot efficiently covers the environment whil
 
 ## Travelling between cells
 
-## Comments
-i had some problems when trying to add the returning paths to the complete path, because i had some lines which checked if that cell was already in the path. To avoid cells not being added to the path in that case i implemented a fucniton that checked if the cell was added in the last two possitions of the path, and if so, it was not added. That waay i make sure returning paths are included in the complete path
+I implemented a function called `free_cells_ahead`. It receives the robot position and the target position. It calculates how many cells ahead are free: one, two, or three. As mentioned before, this information is used to set the robot's linear velocity.
 
-## Results
+```python
+def free_cells_ahead(matrix, robot_row_cell, robot_col_cell, target_row_cell, target_col_cell, max_cells=3):
+    ...
+    for _ in range(max_cells):
+        next_row_cell = row_cell + step_row
+        next_col_cell = col_cell + step_col
 
+        status = check_cell(matrix, next_row_cell, next_col_cell)
+        if status != 'free':
+            break
 
+        free_count += 1
+        row_cell, col_cell = next_row_cell, next_col_cell
 
+    return free_count
+```
 
+Here is a capture of the robot in the middle of execution. At this moment, it is trying to reach a specific cell.
 
 
 ![Captura 7](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2015-57-38.png)
 
-![Captura 8](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2016-20-49.png)
+## Comments
+
+I first did the registration and then used the matrix at half the size of the map.  
+However, I wanted the scale to be changeable and still have the program work correctly.  
+I ran into some problems because of that. I tried to obtain the position of the robot. But the position calculated for the matrix was wrong once I changed the scaling factor. I eventually discovered the cause, the values I used were based on the matrix being half the size of the map. I was using these values incorrectly. To fix this, I applied `SCALE_FIX_DATA` in the `map_to_world` and `world_to_map` functions. This ensures that the robot is correctly located both in the map and in the world.  
+
+I also faced issues when trying to add the returning paths to the complete path.  
+Some checks in my code prevented cells from being added if they were already in the path.  
+To solve this, I implemented a function called `not_duplicated`. It checks if a cell was included in the last two positions of the path. If so, it is not added again.  
+This way, the returning paths are correctly incorporated into the complete path.
+
+I have a function called `paint_cell`. Given a row and a column of a cell, it paints all the pixels considered part of that cell. However, since it is used several times in the code, I needed to handle a special case. When moving, the robot paints the cell it occupies. Without this differentiation, it would paint over the grid. It is a minimal change, but it was necessary.
+
+## Results
+The algorithm performs well. It is able to cover all the areas of the house that are considered free (not obstacles). 
+
+Here are some photos of the map and the matrix after the robot has finished cleaning the house. 
 
 ![Captura 9](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2016-21-02.png)
 
+![Captura 8](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2016-20-49.png)
+
+There is also a video showing the robot working at 10x speed.
 
 [![Ver video en YouTube](https://img.youtube.com/vi/XrPS1HdvaHY/0.jpg)](https://www.youtube.com/watch?v=XrPS1HdvaHY)
