@@ -1,12 +1,12 @@
 # Localized Vacuum Cleaner
 
-## Goal
+## 🔹 Goal
 
 The objective of this exercise is to develop and implement a navigation algorithm for an autonomous vacuum cleaner that uses its localization capabilities. The robot is provided with a map and can determine its current position within it. The main goal is for the robot to navigate efficiently and **cover the largest possible area of the environment**. This means it should move through all accessible regions while avoiding obstacles, ensuring that the cleaning task is performed thoroughly with no area left unvisited.
 
 ![Robot](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2016-21-51.png)
 
-## Map  
+## 🔹 Map  
 
 ![Map](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2015-46-28.png)
 
@@ -21,14 +21,14 @@ The robot is modeled as a single point. To ensure it does not collide with walls
 
 Additionally, we reduce the map size due to certain matrix limitations. To do so, we apply a scaling factor that maintains both the proportions and structural details of the original map. The reasoning behind this adjustment will be explained in the next section.
 
-## Matrix
+## 🔹 Matrix
 There is a restriction on the size of the matrix used — it cannot be larger than 1000×1000, since this would negatively affect performance.
 At the same time, it must be larger than 100×100 and square-shaped.
 
 With these constraints in mind, we can create a matrix that satisfies all conditions and represents the house map.
 Because we previously applied a scale reduction to the map, we can safely assign its pixel values to our matrix. This matrix will then be used to generate the path and navigate through the environment.
 
-### Expanding obstacles cells
+### 🟡 Expanding obstacles cells
 
 After creating the matrix, we use a function called expand_obstacles().
 Earlier, the obstacles in the map were already expanded by half the robot’s size, to prevent collisions.
@@ -40,7 +40,7 @@ The expand_obstacles() function iterates through every cell in the matrix and, i
 
 ![Expand cells](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2015-47-35.png)
 
-### Creating the grid
+### 🟡 Creating the grid
 
 Before performing matrix operations, the robot’s position is located on the map (this will be explained in the next section).
 After expanding the obstacles, the draw_grid() function is called to help visualize how the map is divided into cells.
@@ -49,7 +49,7 @@ This grid serves as the foundation for the path-planning algorithm, allowing the
 
 ![Grid](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2015-48-07.png)
 
-## Positions Conversion
+## 🔹 Positions Conversion
 
 To convert the robot’s position between the **world coordinates** and the **map (matrix) coordinates**,  
 we first need to calculate a **transformation matrix**.
@@ -60,7 +60,7 @@ That way, I could match each robot position in the world to its corresponding pi
 
 > When obtaining these points, the map scale was set to `0.5`. Therefore, all map points had to be multiplied by 2. To handle this automatically, a constant `SCALE_FIX_DATA` was used in both conversion functions (`world_to_map` and `map_to_world`) to prevent inconsistencies related to this scaling.
 
-### Transformation Matrix (World → Map)
+### 🟡 Transformation Matrix (World → Map)
 
 To calculate the transformation matrix, the following OpenCV function is used:
 
@@ -72,7 +72,7 @@ This matrix M is then used in the `world_to_map` function to convert a position 
 
 ![Robot localized](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2015-47-18.png)
 
-### Inverse Transformation (Map → World)
+### 🟡 Inverse Transformation (Map → World)
 
 The `map_to_world` function performs the inverse operation, it converts a position from the map coordinates back to the corresponding point in the world.
 
@@ -87,7 +87,7 @@ The first line adds an extra row to make the matrix square (so it can be inverte
 
 Once we have M_inv, it can be used to determine the target position in the world that corresponds to a given cell on the map, allowing the robot to navigate toward that specific location in its real environment.
 
-## Path 
+## 🔹 Path 
 
 To compute the navigation path, a **Breadth-Search Algorithm (BSA)**–like logic is used.  
 The `zigzag_with_return` function starts by **saving the robot’s initial position** into the path and then continues by **checking the neighboring cells**.
@@ -98,7 +98,7 @@ At the start, the preferred direction is **west**, although this can be adjusted
 The function `calculate_neigh` checks the values of adjacent cells — if a cell is detected as an **obstacle**, it won’t be included as a valid neighbor.  
 Additionally, another function monitors whether at least one adjacent cell is free. If so, the current cell is added to a list of **return points**.
 
-### 🔹 Critical Points and Return Strategy
+### 🟡 Critical Points and Return Strategy
 
 The algorithm proceeds normally until the robot reaches a **cell with no available neighbors**.  
 This situation is called a **critical point**.  
@@ -146,7 +146,7 @@ This visual aid helps confirm that the robot’s computed return routes make sen
 
 ![Return Paths](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2015-47-50.png)
 
-### 🔹 Key Path Extraction
+### 🟡 Key Path Extraction
 
 After constructing the full exploration path, the algorithm simplifies it using the function `extract_key_path`.  
 Instead of forcing the robot to visit **every single cell**, this function extracts only the **essential waypoints**, creating a shorter and smoother path that preserves full area coverage.
@@ -182,7 +182,68 @@ def extract_key_path(path):
 
 This optimization ensures that the robot efficiently covers the environment while avoiding redundant movements, improving both **performance and navigation clarity**.
 
-## Travelling between cells
+## 🔹 Travelling between cells
+
+In order to move the robot we have `go_to_cell`.  
+It first calculates the target in world coordinates and obtains the robot's current position.  
+Then it computes the difference between them to calculate the error, which is used for the PID controller.  
+
+I added code that forces the robot to stay aligned with the target cell for a while.  
+If it isn’t aligned, it won’t move toward the cell.  
+
+With another function, we calculate the number of free cells ahead of the robot.  
+Depending on this value, we set different linear speeds (`v`).  
+
+We also use a smoothing factor for the velocities to avoid abrupt changes when the number of free cells changes.
+
+```python
+def go_to_cell(row_cell, col_cell, M, matrix_with_grid):
+    center_row, center_col = get_cell_center(row_cell, col_cell)
+    target_x, target_y = map_to_world(center_row, center_col, M)
+
+    ...
+
+    while True:
+        pose = HAL.getPose3d()
+        robot_x, robot_y, robot_yaw = pose.x, pose.y, pose.yaw
+
+        robot_row, robot_col = world_to_map(robot_x, robot_y, M)
+        robot_row_cell, robot_col_cell = get_cell(robot_row, robot_col)
+
+        ...
+
+        diff_x = target_x - robot_x
+        diff_y = target_y - robot_y
+
+        rho = math.hypot(diff_x, diff_y)
+        target_theta = math.atan2(diff_y, diff_x)
+        alpha = normalize_angle(target_theta - robot_yaw)
+
+        if rho < TOL_POS:
+            HAL.setV(0.0)
+            HAL.setW(0.0)
+            break
+
+        error = alpha
+        integral_error += error * dt
+        derivative_error = (error - prev_error) / dt
+        prev_error = error
+
+        w_target = Kp * error + Ki * integral_error + Kd * derivative_error
+
+        ...
+
+            cells_free = free_cells_ahead(matrix_with_grid, robot_row_cell, robot_col_cell, row_cell, col_cell, max_cells=3)
+
+            if cells_free == 3:
+                v_target, kw = 0.45, 0.0
+            elif cells_free == 2:
+                v_target, kw = 0.3, 0.5
+            elif cells_free == 1:
+                v_target, kw = 0.15, 1.0
+            else:
+                v_target, kw = 0.0, 2.0
+```
 
 I implemented a function called `free_cells_ahead`. It receives the robot position and the target position. It calculates how many cells ahead are free: one, two, or three. As mentioned before, this information is used to set the robot's linear velocity.
 
@@ -208,7 +269,7 @@ Here is a capture of the robot in the middle of execution. At this moment, it is
 
 ![Captura 7](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2015-57-38.png)
 
-## Comments
+## 🔹 Comments
 
 I first did the registration and then used the matrix at half the size of the map.  
 However, I wanted the scale to be changeable and still have the program work correctly.  
@@ -221,7 +282,7 @@ This way, the returning paths are correctly incorporated into the complete path.
 
 I have a function called `paint_cell`. Given a row and a column of a cell, it paints all the pixels considered part of that cell. However, since it is used several times in the code, I needed to handle a special case. When moving, the robot paints the cell it occupies. Without this differentiation, it would paint over the grid. It is a minimal change, but it was necessary.
 
-## Results
+## 🔹 Results
 The algorithm performs well. It is able to cover all the areas of the house that are considered free (not obstacles). 
 
 Here are some photos of the map and the matrix after the robot has finished cleaning the house. 
