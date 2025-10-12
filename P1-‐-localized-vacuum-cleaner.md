@@ -89,15 +89,109 @@ Once we have M_inv, it can be used to determine the target position in the world
 
 ## Path 
 
+To compute the navigation path, a **Breadth-Search Algorithm (BSA)**–like logic is used.  
+The `zigzag_with_return` function starts by **saving the robot’s initial position** into the path and then continues by **checking the neighboring cells**.
+
+The robot follows a **list of preferred directions**, which determines the next move among the available free neighbors.  
+At the start, the preferred direction is **west**, although this can be adjusted if needed.
+
+The function `calculate_neigh` checks the values of adjacent cells — if a cell is detected as an **obstacle**, it won’t be included as a valid neighbor.  
+Additionally, another function monitors whether at least one adjacent cell is free. If so, the current cell is added to a list of **return points**.
+
+### 🔹 Critical Points and Return Strategy
+
+The algorithm proceeds normally until the robot reaches a **cell with no available neighbors**.  
+This situation is called a **critical point**.  
+>At this moment, the robot isn’t physically moving — it’s **only calculating the path**, marking visited cells as virtual obstacles to avoid revisiting them later.
+
+When a critical point is found, the algorithm searches for the **nearest return point** in the list.  
+Two scenarios are possible:
+
+1. **Direct visibility:**  
+   If there are no obstacles between the critical point and the return point, the algorithm computes a straight line between them, determines the corresponding cells, and **adds them directly to the path**.
+
+2. **Obstructed visibility:**  
+   If obstacles are present, a **return path** is calculated.  
+   This path must be made up of **previously visited cells**, ideally forming the **shortest possible route** back to the return point.  
+   This process uses the helper function `search_return_path`, which performs a **Breadth-First Search (BFS)** over the visited cells:
+
+```python
+def search_return_path(current_point, target_point, path, matrix):
+    ...
+
+    while queue:
+        route = queue.pop(0)
+        row_cell, col_cell = route[-1]
+
+        if (row_cell, col_cell) == goal_cell:
+            return route
+
+        neighbors = [
+            (row_cell-1, col_cell),
+            (row_cell+1, col_cell),
+            (row_cell, col_cell-1),
+            (row_cell, col_cell+1)]
+
+        for next_row_cell, next_col_cell in neighbors:
+            if (next_row_cell, next_col_cell) in visited_cells and (next_row_cell, next_col_cell) not in seen:
+                seen.append((next_row_cell, next_col_cell))
+                queue.append(route + [(next_row_cell, next_col_cell)])
+
+    return None
+```
+
+The obtained route is then **added to the global path**, allowing the robot to continue its virtual exploration.  
+To make this process easier to understand and debug, the algorithm **paints the return paths** directly on the matrix before the robot starts moving.  
+This visual aid helps confirm that the robot’s computed return routes make sense, especially when it needs to travel between distant parts of the environment.
+
+![Return Paths](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2015-47-50.png)
+
+### 🔹 Key Path Extraction
+
+After constructing the full exploration path, the algorithm simplifies it using the function `extract_key_path`.  
+Instead of forcing the robot to visit **every single cell**, this function extracts only the **essential waypoints**, creating a shorter and smoother path that preserves full area coverage.
+
+The **reduced path** includes:
+- The **starting and ending positions**.
+- The **first and last cells** whenever the robot **changes direction**.
+- The **return points** and their corresponding **return paths**.
+
+```python
+def extract_key_path(path):
+    ...
+
+    for current_cell in range(1, len(path)):
+        prev_row_cell, prev_col_cell = path[current_cell - 1]
+        row_cell, col_cell = path[current_cell]
+
+        diff_row = row_cell - prev_row_cell
+        diff_col = col_cell - prev_col_cell
+
+        if diff_row < 0 and diff_col == 0:
+            direction = "north"
+        elif diff_row > 0 and diff_col == 0:
+            direction = "south"
+        elif diff_row == 0 and diff_col > 0:
+            direction = "east"
+        elif diff_row == 0 and diff_col < 0:
+            direction = "west"
+        else:
+            direction = "return"
+        ...
+```
+
+This optimization ensures that the robot efficiently covers the environment while avoiding redundant movements, improving both **performance and navigation clarity**.
+
 ## Travelling between cells
 
 ## Comments
+i had some problems when trying to add the returning paths to the complete path, because i had some lines which checked if that cell was already in the path. To avoid cells not being added to the path in that case i implemented a fucniton that checked if the cell was added in the last two possitions of the path, and if so, it was not added. That waay i make sure returning paths are included in the complete path
 
 ## Results
 
 
 
-![Captura 5](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2015-47-50.png)
+
 
 
 ![Captura 7](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2015-57-38.png)
