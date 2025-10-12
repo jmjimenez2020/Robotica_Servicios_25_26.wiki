@@ -49,8 +49,43 @@ This grid serves as the foundation for the path-planning algorithm, allowing the
 
 ![Grid](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2015-48-07.png)
 
+## Positions Conversion
 
-## Conversion from 3D to 2D
+To convert the robot’s position between the **world coordinates** and the **map (matrix) coordinates**,  
+we first need to calculate a **transformation matrix**.
+
+To obtain it, several pairs of points are required: positions in the real world and their corresponding points on the map.  
+To get these pairs, I printed the robot’s position in a loop and used a function to mark a pixel on the map.  
+That way, I could match each robot position in the world to its corresponding pixel on the map.
+
+> When obtaining these points, the map scale was set to `0.5`. Therefore, all map points had to be multiplied by 2. To handle this automatically, a constant `SCALE_FIX_DATA` was used in both conversion functions (`world_to_map` and `map_to_world`) to prevent inconsistencies related to this scaling.
+
+### Transformation Matrix (World → Map)
+
+To calculate the transformation matrix, the following OpenCV function is used:
+
+```python
+M, inliers = cv2.estimateAffine2D(world_points, map_points)
+```
+
+This matrix M is then used in the `world_to_map` function to convert a position in the world to the corresponding row and column in the map. As a result, given any point in the world, the robot can accurately determine its position on the map and localize itself.
+
+![Robot localized](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2015-47-18.png)
+
+### Inverse Transformation (Map → World)
+
+The `map_to_world` function performs the inverse operation, it converts a position from the map coordinates back to the corresponding point in the world.
+
+To compute the inverse of the transformation matrix, the following code is used:
+
+```python
+M_h = np.vstack([M, [0, 0, 1]])
+M_inv = np.linalg.inv(M_h)
+```
+
+The first line adds an extra row to make the matrix square (so it can be inverted), and the second line calculates the actual inverse of the transformation matrix.
+
+Once we have M_inv, it can be used to determine the target position in the world that corresponds to a given cell on the map, allowing the robot to navigate toward that specific location in its real environment.
 
 ## Path 
 
@@ -61,7 +96,6 @@ This grid serves as the foundation for the path-planning algorithm, allowing the
 ## Results
 
 
-![Captura 3](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2015-47-18.png)
 
 ![Captura 5](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/Captura%20desde%202025-10-11%2015-47-50.png)
 
