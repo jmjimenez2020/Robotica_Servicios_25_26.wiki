@@ -22,8 +22,9 @@ Since the drone operates using **UTM coordinates** for navigation, these GPS loc
 # UTM coords [east, north]
 UTM_START_POS = [430492, 4459162] 
 UTM_VICTIMS_POS  = [430532, 4459131]
-
 ```
+![People](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/rescue_people/Captura%20desde%202025-10-26%2013-12-06.png)
+
 Once the GPS positions are converted to UTM, the drone needs to operate in a **local coordinate frame** relative to its starting position above the safety boat.  
 
 - The function `utm_to_drone_coords()` converts UTM coordinates of the victims into the drone’s local frame `(x, y)` relative to the boat. This allows the drone to calculate distances and directions for navigation. 
@@ -118,4 +119,20 @@ The drone operates through several distinct states, each designed to guide it th
 
 ## 🔹 Comments
 
+I had a problem with the platform and I couldn't see the console, so the prints were not shown I didn't know if I was doing the exercise correctly. To fix that I came up with the following solution. What I decided to do is showing a text on top of the ventral and frontal images, so that I visualize when a victim has been found, and the complete list of the coords that have already been found. Also, when the drone lands on the boat the list is shown again. This part of the code was only added because the console wasn't working well. These are two photos of how the lists are shown, the first one is when the drone is still searching for victims and the second is once it has arrived at the boat.
+
+![list](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/rescue_people/Captura%20desde%202025-10-26%2013-15-23.png)
+![listv](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/rescue_people/Captura%20desde%202025-10-26%2013-14-53.png)
+
+The drone’s **battery duration** was set to **1200 seconds**, defining the maximum operational time before initiating the return-to-boat procedure.  
+This parameter can be adjusted depending on the desired mission length — a shorter duration for quick searches, or a longer one to allow the drone to perform extended spiral scanning and increase the probability of detecting additional victims.
+
 ## 🔹 Results
+
+The implemented algorithm successfully guides the drone through all phases of the rescue operation.  
+Starting from the safety boat, the drone takes off, navigates toward the accident zone, and executes the spiral search pattern while detecting potential victims through face recognition.  
+The positions of all detected victims are stored in local frame coordinates and transformed to UTM once the drone returns to its base.
+
+[![Ver video en YouTube](https://img.youtube.com/vi/kKq_3Yv48tA/0.jpg)](https://www.youtube.com/watch?v=kKq_3Yv48tA)
+
+This is a video showing the drone at 5x speed.
