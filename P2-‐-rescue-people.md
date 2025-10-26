@@ -109,20 +109,51 @@ The drone operates through several distinct states, each designed to guide it th
 
 ### 🟡 Rotating
 
+In this initial state, the drone performs a rotation over the takeoff point to head towards the victim's zone before moving there.  
+Once the drone is fully oriented toward the target area, it transitions automatically to the **Approach** state.
+
 ### 🟡 Approach
+
+In this state, the drone navigates from the boat to the victims’ zone. At each iteration, the system first checks if the distance between the drone and the target area is below a predefined threshold. If the drone is within this threshold, it transitions automatically to the **Detect_faces** state, if not, the algorithm computes the positional error between the current location and the target coordinates. Based on this error, the drone velocities in the forward and lateral directions are calculated. These velocity commands are then sent to the drone using **mixed control** mode to ensure smooth movement toward the target.
+
+```python
+# Compute errors in drone's local frame
+forward_err = dx * math.cos(yaw) + dy * math.sin(yaw)
+left_err = -dx * math.sin(yaw) + dy * math.cos(yaw)
+
+# Proportional control for velocities, limited by MAX_VEL
+vx = max(-MAX_VEL, min(MAX_VEL, K_VEL * forward_err))
+vy = max(-MAX_VEL, min(MAX_VEL, K_VEL * left_err))
+
+# Set velocities to the drone
+HAL.set_cmd_mix(vx, vy, TARGET_HEIGHT, 0.0)
+```
 
 ### 🟡 Detect_faces
 
 ### 🟡 Return_boat
 
+This state is very similar to **Approach**, as the drone is directed toward a specific location in the world. However, in this case, the target is the safety boat. The drone uses **velocity control** to navigate. At each iteration, it checks if it is close enough to the target; if so, it transitions to the **Boat_reached** state. The positional error and corresponding velocity commands are computed in the same way as in the **Approach** state. Additionally, a simple controller ensures that the drone maintains a minimum altitude to avoid descending too low during the return. Once the drone reaches the boat, before transitioning to the next state, the positions of all detected victims are converted from local coordinates to UTM and stored in a separate list for reporting.
+
 ### 🟡 Boat_reached
+
+In this final state, the drone has arrived at the safety boat. The positions of all detected victims are reported. Normally, this is done using print statements to the console. However, due to console visibility issues during testing, the same information is also displayed directly on the frontal and ventral images. This ensures that the operator can verify the list of victims’ coordinates visually, even if the console is not functioning properly.
 
 ## 🔹 Comments
 
-I had a problem with the platform and I couldn't see the console, so the prints were not shown I didn't know if I was doing the exercise correctly. To fix that I came up with the following solution. What I decided to do is showing a text on top of the ventral and frontal images, so that I visualize when a victim has been found, and the complete list of the coords that have already been found. Also, when the drone lands on the boat the list is shown again. This part of the code was only added because the console wasn't working well. These are two photos of how the lists are shown, the first one is when the drone is still searching for victims and the second is once it has arrived at the boat.
+I had a problem with the platform and could not see the console, so the printed messages were not visible, and I could not verify whether the exercise was progressing correctly. To solve this, I implemented a visual feedback system by displaying text directly on the ventral and frontal images. This way, whenever a victim is detected, a message is shown along with the complete list of coordinates of all previously detected victims. Additionally, when the drone lands on the boat, the list is displayed again. This part of the code was added specifically to overcome the console visibility issue and does not affect the core functionality of the rescue algorithm.
+
+```python
+text = f"Victim ({drone_x:.1f}, {drone_y:.1f})"
+cv2.putText(frontal_img, text, (30, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2, cv2.LINE_AA)
+```
+
+These are two photos of how the lists are shown, the first one is when the drone is still searching for victims and the second is once it has arrived at the boat.
 
 ![list](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/rescue_people/Captura%20desde%202025-10-26%2013-15-23.png)
 ![listv](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/rescue_people/Captura%20desde%202025-10-26%2013-14-53.png)
+
+At the beginning of each iteration, before entering any state, the drone checks its battery level. If the battery is empty, the system immediately transitions to the **Return_boat** state, regardless of the current operation. 
 
 The drone’s **battery duration** was set to **1200 seconds**, defining the maximum operational time before initiating the return-to-boat procedure.  
 This parameter can be adjusted depending on the desired mission length — a shorter duration for quick searches, or a longer one to allow the drone to perform extended spiral scanning and increase the probability of detecting additional victims.
