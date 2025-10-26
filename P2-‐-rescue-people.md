@@ -131,6 +131,59 @@ HAL.set_cmd_mix(vx, vy, TARGET_HEIGHT, 0.0)
 
 ### 🟡 Detect_faces
 
+In this state, the drone performs a search pattern over the victims’ area using a **growing spiral trajectory**. The center of the spiral is initialized at the drone's current position. At each iteration, a target point on the spiral is calculated, and the drone velocities are computed proportionally to the positional error toward that point.  
+
+```python
+    elif state == "DETECT_FACES":
+        # Initialize the spiral center at the drone's current position
+        if SPIRAL_CENTER_X is None:
+            SPIRAL_CENTER_X = drone_x
+            SPIRAL_CENTER_Y = drone_y
+
+            # Compute the initial target point on the spiral
+            x_target = SPIRAL_CENTER_X + SPIRAL_R * math.cos(SPIRAL_THETA)
+            y_target = SPIRAL_CENTER_Y + SPIRAL_R * math.sin(SPIRAL_THETA)
+
+        vx = KP_SPIRAL * (x_target - drone_x)
+        vy = KP_SPIRAL * (y_target - drone_y)
+```
+
+The linear velocities are limited to a maximum value to ensure smooth motion. A simple vertical controller keeps the drone within a safe altitude range ([MIN_Z, MAX_Z]). Once the drone reaches the current spiral target, the radius and angle are incremented to move to the next point in the spiral, which is calculated then.
+
+During the spiral search, the ventral camera image is processed to detect faces using **Haar Cascade classifiers**. Since the drone may not be perfectly aligned with the victims, the ventral image is rotated in discrete steps (e.g., 20°) to improve detection accuracy. For each detected face, the center coordinates are transformed back to the original image coordinates, and a circle is drawn around it. 
+
+```python
+for (x, y, fw, fh) in faces:
+    # Get the center of the face in the rotated image
+    face_center_rotated = np.array([[[x + fw//2, y + fh//2]]], dtype=np.float32)
+
+    # Compute the inverse rotation matrix
+    rot_mat_inv = cv2.getRotationMatrix2D(center, -angle, 1.0)
+
+    # Transform the face center to original image coordinates
+    face_center_original = cv2.transform(face_center_rotated, rot_mat_inv)[0][0]
+    face_center_original = tuple(map(int, face_center_original))
+
+    # Draw a circle around the detected face in the original image
+    cv2.circle(ventral_img, face_center_original, radius=fw//2, color=(0, 0, 255), thickness=2)
+```
+
+The system checks for duplicates by comparing the detected position with previously found victims. A detection is considered a **new victim** if its coordinates are more than 2.5 meters away from all previously recorded victims. This threshold ensures that the same person is not counted multiple times during the spiral search. If a new victim is detected, its local coordinates are saved, and a message is printed (or visualized) showing the detection and the updated list of victims.
+
+```python
+duplicate = False
+for vx, vy in victims:
+    dx = abs(drone_pos[0] - vx)
+    dy = abs(drone_pos[1] - vy)
+
+    if dx < 2.5 and dy < 2.5:
+        duplicate = True
+        break
+
+if not duplicate:
+    victims.append(drone_pos)
+```
+
 ### 🟡 Return_boat
 
 This state is very similar to **Approach**, as the drone is directed toward a specific location in the world. However, in this case, the target is the safety boat. The drone uses **velocity control** to navigate. At each iteration, it checks if it is close enough to the target; if so, it transitions to the **Boat_reached** state. The positional error and corresponding velocity commands are computed in the same way as in the **Approach** state. Additionally, a simple controller ensures that the drone maintains a minimum altitude to avoid descending too low during the return. Once the drone reaches the boat, before transitioning to the next state, the positions of all detected victims are converted from local coordinates to UTM and stored in a separate list for reporting.
