@@ -17,6 +17,12 @@ The boat is located at **40°16’48.2” N, 3°49’03.5” W**, while the vict
 
 Since the drone operates using **UTM coordinates** for navigation, these GPS locations must be converted to UTM. To perform this conversion, an online tool called [converter](https://franzpc.com/apps/conversor-coordenadas-geograficas-utm.html) was used, which transforms GPS coordinates into UTM coordinates suitable for the drone’s local frame calculations.
 
+```python
+# UTM coords [east, north]
+UTM_START_POS = [430492, 4459162] 
+UTM_VICTIMS_POS  = [430532, 4459131]
+
+```
 Once the GPS positions are converted to UTM, the drone needs to operate in a **local coordinate frame** relative to its starting position above the safety boat.  
 
 - The function `utm_to_drone_coords()` converts UTM coordinates of the victims into the drone’s local frame `(x, y)` relative to the boat. This allows the drone to calculate distances and directions for navigation. 
@@ -48,7 +54,29 @@ This two-way conversion ensures accurate navigation and reporting: the drone can
 
 ## 🔹 Drone Control
 
+We were given some functions in the exercise that made the drone move. I chose the mode that I thought would best fit each task. The three following drone control functions are non-blocking, i.e. each time you send a new command to the aircraft it immediately discards the previous control command.
+
+1. **Position control**  
+   HAL.set_cmd_pos(x, y, z, az) — command absolute position (x, y, z) in meters and yaw az in radians, referenced to the takeoff point (map frame).
+
+2. **Velocity control**  
+   HAL.set_cmd_vel(vx, vy, vz, az) — command linear velocities in the drone body frame (vx, vy, vz in m/s) and yaw rate az (rad/s).
+
+3. **Mixed control**  
+   HAL.set_cmd_mix(vx, vy, z, az) — command linear velocities vx, vy (m/s), an absolute height z (m, relative to takeoff), and a yaw rate az (rad/s). This combines velocity-level lateral control with position-level vertical control.
+
+During the approach to the victims zone, the `set_cmd_mix()` function was used. This mixed control is convenient for a flight to an objective while we keep track of not losing height, so that the drone doesn't fall. In the spiral the function `set_cmd_vel()` was the chosen one. In the state Detect_faces positions of the spiral are calculated and we could have `used set_cmd_pos()`, but I decided to asign velocities to reach those targets, so that I could control that the drone's height is always around the desired one.
+
+Also, it's important to know there are two ways of flying the drone towards an objective. The first one is **Heads-Free Mode**, in which we have no yaw control, the initial orientation is fixed and the drone may fly sideways or backwards. Multi-rotors can do this, but it is not ideal if you want the drone to face specific points of interest. The second way is **Nose-Forward Mode**, in which the drone points toward the reference. This is better for perception (frontal/ventral cameras) and motion.
+
+The solution I developed uses the Nose-Forward behaviour to approach victim's area, and while describing the spiral and detecting faces, the drone uses Heads-Free Mode mode. Yaw is calculated with the difference between drone's yaw and the angle to the target. This value will be used in the state ROTATING.
+```python
+# Compute angle from the drone to the victim's zone and the error
+    angle_to_target = math.atan2(dy, dx)
+    yaw_error = normalize_angle(angle_to_target - yaw)
+```
 ## 🔹 States
+The drone operates through several distinct states, each designed to guide it through the rescue mission efficiently. These states define how the drone takes off, navigates toward the accident zone, searches for survivors, and returns to the safety boat. Each state will be explained in detail below.
 
 ### 🟡 Rotating
 
