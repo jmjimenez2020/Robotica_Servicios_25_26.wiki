@@ -1,6 +1,7 @@
 # Rescue People
 
 ## 🔹 Goal
+
 This project aims to implement an autonomous algorithm that enables a quadrotor to detect human faces, 
 determine the locations of missing people, and save these coordinates for future rescue procedures. 
 The drone begins its mission positioned above the rescue boat, which serves as its base of operations. 
@@ -49,8 +50,34 @@ def drone_to_utm_coords(utm_start, drone_coords):
 ``` 
 This two-way conversion ensures accurate navigation and reporting: the drone can fly relative to the boat while still providing real positions of the detected victims.
 
-
 ## 🔹 Face Detection
+
+In order to detect victims and store their positions we need a way of determining there is a person there. For that we use the **Haar Cascade classifiers** from OpenCV, which is able to recognize a face in an image. To load the classifier we need the next line in the code:
+
+```python
+face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+```
+
+This method works well for images where faces are vertical or close to it. However, in ventral images captured by the drone, the orientation of the victim may vary relative to the drone. To fix that, the image is rotated (18 times) in fixed angular steps (20º) to ensure that faces can be detected regardless of orientation.
+
+```python
+for i in range(18):
+    angle = i * 20 
+    h, w = gray_original.shape[:2]
+    center = (w // 2, h // 2)
+
+    # Compute the rotation matrix for the current angle
+    rot_mat = cv2.getRotationMatrix2D(center, angle, 1.0)
+
+    # Apply the rotation to the masked grayscale image
+    rotated = cv2.warpAffine(gray_masked, rot_mat, (w, h))
+
+    # Detect faces in the rotated image using the Haar Cascade classifier
+    faces = face_cascade.detectMultiScale(rotated, scaleFactor=1.1, minNeighbors=6, minSize=(25, 25), maxSize=(80, 80))
+```
+Then, when a face is found we need to transform back to the original image coordinates, as we had the image rotated. This is necessary so that the victim can be localized in the drone's reference frame. This approach allows the drone to reliably detect potential victims while performing the spiral search, regardless of the orientation of their faces relative to the drone’s ventral camera.
+
+![Face Detection](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/rescue_people/Captura.PNG)
 
 ## 🔹 Drone Control
 
@@ -69,12 +96,13 @@ During the approach to the victims zone, the `set_cmd_mix()` function was used. 
 
 Also, it's important to know there are two ways of flying the drone towards an objective. The first one is **Heads-Free Mode**, in which we have no yaw control, the initial orientation is fixed and the drone may fly sideways or backwards. Multi-rotors can do this, but it is not ideal if you want the drone to face specific points of interest. The second way is **Nose-Forward Mode**, in which the drone points toward the reference. This is better for perception (frontal/ventral cameras) and motion.
 
-The solution I developed uses the Nose-Forward behaviour to approach victim's area, and while describing the spiral and detecting faces, the drone uses Heads-Free Mode mode. Yaw is calculated with the difference between drone's yaw and the angle to the target. This value will be used in the state ROTATING.
+The solution I developed uses the Nose-Forward behaviour to approach victim's area, and while describing the spiral and detecting faces, the drone uses Heads-Free Mode mode. Yaw is calculated with the difference between drone's yaw and the angle to the target. This value will be used in the state Rotating.
 ```python
 # Compute angle from the drone to the victim's zone and the error
     angle_to_target = math.atan2(dy, dx)
     yaw_error = normalize_angle(angle_to_target - yaw)
 ```
+
 ## 🔹 States
 The drone operates through several distinct states, each designed to guide it through the rescue mission efficiently. These states define how the drone takes off, navigates toward the accident zone, searches for survivors, and returns to the safety boat. Each state will be explained in detail below.
 
