@@ -57,31 +57,54 @@ Once a potential parking zone is identified using the right laser, the robot the
 Once a valid parking spot is identified and confirmed, the robot moves forward to position itself for parking. Depending on the situation (parking between two cars, parking in front of a car, or parking behind a car), the robot will begin the appropriate maneuver to align with the spot. If no valid spot is found, the robot continues to search until a suitable space is detected.
 
 ## 🔹 Aligning car
+The alignment phase is critical for the parking algorithm to ensure that the robot parks accurately without colliding with other vehicles. Depending on the specific parking scenario, the alignment process varies. Below, we will explain the alignment process for each case where alignment is necessary, as well as when it's not needed.
+
+1. **PARKING_2_CARS: Parking Between Two Cars (One in Front, One Behind)**
+
+> In this case, the robot needs to park between two cars: one in front and one behind. The robot must align with the car in front before it begins reversing into the parking space to avoid collisions with both cars. The function uses the front laser sensor to detect the car in front. The robot approaches the car using the front laser to get close to it. Once it is near, it switches to reading the back laser to ensure that the robot is perfectly aligned with the car in front and then it starts the reverse parking maneuver.
+
+2. **PARKING_CAR_FRONT: Parking Behind a Reference Car**
+
+> In this scenario, the robot needs to park behind a reference car. The robot must align with the car in front to ensure smooth parking. Similar to the previous case, the robot needs to be aligned with the car in front to park accurately. It’s essential to ensure the robot doesn’t hit the car ahead as it moves backward into the space. This works similarly to the PARKING_2_CARS case. The robot first uses the front laser to detect the car in front and approach it. When the robot is close enough to the car, it switches to the back laser to verify alignment. If the back laser indicates that the robot is aligned correctly, it can proceed with the parking maneuver.
+
+3. **PARKING_CAR_BACK: Parking in Front of a Reference Car**
+> In this case, the robot needs to park in front of a reference car. The robot needs to move forward to park in the space. In this scenario, the robot doesn’t need to align with the car in front. Instead, it passes the reference car, and once the robot has surpassed the car, it simply needs to drive forward into the space. The alignment is unnecessary because the robot is moving forward, not reversing into the spot. In this case the function "align_with_front_car" is not used.
 
 ## 🔹 States
 In the parking algorithm, the robot transitions through several states, each representing a specific phase of the parking process. These states are designed to handle different aspects of the parking maneuver, from initialization to parking and final positioning. As the robot progresses, it moves from one state to another based on its sensor data and the actions it needs to perform. Each state has its own set of conditions and behaviors. We'll go through each state in detail, highlighting the key actions, decision points, and sensor-based responses that make the parking process smooth and precise.
 
 ### 🟡 INIT
+This is the initial state where the robot prepares for parking. It moves forward before starting to gather sensor data. The robot will stay in this state for a specified duration before transitioning to the next phase: searching for a parking spot.
 
 ### 🟡 SEARCH_SPOT
+The robot scans the environment using laser sensors to find potential parking spaces. It checks for clear areas in different zones around the robot. If a suitable spot is found, the robot transitions to searching for reference cars. If no spot is found, it keeps searching.
 
 ### 🟡 SEARCH_REFERENCES
+In this state, the robot detects the presence of reference cars, either in front, behind, or both. Based on the detected cars, the robot selects the appropriate parking strategy (parking in front, behind, or between two cars). It moves to the next phase once reference cars are identified.
 
 ### 🟡 PARKING_CAR_FRONT
+The robot parks behind a reference car. It first aligns with the car in front using laser readings and gradually moves backward into the parking space. This state involves precise control to ensure the robot doesn’t collide with the reference car.
 
 ### 🟡 PARKING_CAR_BACK
+The robot parks in front of a reference car by aligning itself directly with the space. Unlike the other parking states, it doesn’t need to align with the car behind. The robot moves forward, passes the reference car, keeps moving forward facing the spot to enter, and then backs up into the parking space.
 
 ### 🟡 PARKING_2_CARS
+The robot parks between two reference cars. It first aligns with the space, then moves backward while monitoring the environment to ensure it doesn't hit either of the cars. This state involves more complex maneuvering to maintain proper position between the two vehicles.
 
 ### 🟡 APPROACHING_CAR_FRONT
+The robot approaches the car in front in preparation for parking. It moves forward to get into position for aligning with the front car. The robot continues until it is ready to transition to parking behind the car.
 
 ### 🟡 ALIGN_2_CARS
+This state is triggered when the robot is parking between two cars. It uses sensor data to align itself with both cars. The robot makes precise adjustments to ensure it is perfectly positioned before beginning the parking maneuver.
 
 ### 🟡 ALIGN_CAR_FRONT_PHASES
+The robot is aligning itself with the reference car in front. This involves a series of steps: facing the spot, moving back to adjust, and finally entering the parking space. The robot uses laser readings from the front and rear to guide these maneuvers.
 
 ### 🟡 ORIENTING_2_CARS
+Once the robot is between two cars, it adjusts its orientation to fit correctly within the space. It moves forward and backward as needed to avoid hitting either of the parked cars. This final alignment ensures the robot is parked safely.
 
 ### 🟡 STOP
+This state is the final stop after the robot has completed parking. The robot halts its movement, signaling the end of the parking process. It will remain in this state until a new task is assigned or the process is reset.
 
 ## 🔹 Comments
 
