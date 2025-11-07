@@ -26,7 +26,35 @@ Each of these cases follows a basic common structure, but the control maneuvers 
 
 > In this case, the robot needs to park in front of the car. Similar to the previous case, there’s only one reference car, but here the robot needs to perform the maneuver in reverse. The robot first faces the parking space moving forward. Then, it starts aligning with the line going backwards. During the reverse phase, it adjusts its position using the laser sensor readings. This case is simpler in terms of maneuvers.
 
-## 🔹 Searching spot
+## 🔹 Searching Spot
+The process of finding a parking spot is a critical first step in the parking algorithm. In this phase, the robot uses its laser sensors to scan for spots on the right side of the road, dividing the environment into different zones. This allows the robot to detect and evaluate potential parking spaces more efficiently.
+
+1. **Laser Data Collection:**
+The robot continuously collects data from its laser sensors (front, right, and back), which provide a detailed view of the surroundings. The right laser sensor, in particular, is used to scan the environment on the right side of the robot. This data helps the robot identify obstacles in the potential parking zones, which is essential for determining whether a space is free.
+
+2. **Spot Validation:**
+Once the robot detects a potential parking area, it checks whether the space meets certain criteria. The robot evaluates the distance between obstacles using predefined thresholds. If the space is too narrow or obstructed, it is discarded as a potential parking spot. The robot uses the laser data to ensure there is enough room for the car to fit.
+
+3. **Determining Parking Zones:**
+The robot divides the environment into four key zones for scanning. These zones are defined to ensure that the robot checks both proximity and position accurately. The right laser is used to scan each zone and determine if there is enough free space to park:
+
+* "Front-close": The area directly in front of the robot and close to it.
+
+* "Front-far": The area directly in front but farther away from the robot.
+
+* "Back-close": The area directly behind the robot and close to it.
+
+* "Back-far": The area directly behind but farther away from the robot.
+
+4. **Confirming the Parking Spot:**
+Once a potential parking zone is identified using the right laser, the robot then uses additional sensors to confirm the availability of space in that zone. Depending on which zone was detected, the robot may use either the front laser or the back laser to confirm the presence of enough free space. For example:
+
+* In the "front-close" and "front-far" zones, the right laser initially checks for free space, and the front laser is used to confirm the space’s availability.
+
+* In the "back-close" and "back-far" zones, the right laser scans for potential spots, with confirmation from the back laser to ensure that the area is clear of obstacles and the robot can park without hitting anything.
+
+5. **Selecting a Parking Spot:**
+Once a valid parking spot is identified and confirmed, the robot moves forward to position itself for parking. Depending on the situation (parking between two cars, parking in front of a car, or parking behind a car), the robot will begin the appropriate maneuver to align with the spot. If no valid spot is found, the robot continues to search until a suitable space is detected.
 
 ## 🔹 Aligning car
 
