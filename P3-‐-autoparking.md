@@ -56,6 +56,35 @@ Once a potential parking zone is identified using the right laser, the robot the
 5. **Selecting a Parking Spot:**
 Once a valid parking spot is identified and confirmed, the robot moves forward to position itself for parking. Depending on the situation (parking between two cars, parking in front of a car, or parking behind a car), the robot will begin the appropriate maneuver to align with the spot. If no valid spot is found, the robot continues to search until a suitable space is detected.
 
+```python
+def find_parking_spot_combined(laser_right, laser_front, laser_back,
+                               threshold=THRESHOLD_FREE, min_free_count=45):
+    vals_r = safe_values(laser_right)
+    if not vals_r:
+        return None
+
+    zones = [
+        ("trasera_lejana", 0, 45, laser_back, 90, 135),
+        ("trasera_cercana", 45, 90, laser_back, 135, 180),
+        ("delantera_cercana", 90, 135, laser_front, 0, 45),
+        ("delantera_lejana", 135, 180, laser_front, 45, 90),
+    ]
+
+    for zone_name, start_r, end_r, confirm_laser, start_c, end_c in zones:
+        right_ok = check_laser_segment_free(laser_right, start_r, end_r,
+                                            threshold=threshold, min_free_count=min_free_count)
+        if not right_ok:
+            continue
+
+        confirm_ok = check_laser_segment_free(confirm_laser, start_c, end_c,
+                                              threshold=threshold, min_free_count=min_free_count // 2)
+
+        if confirm_ok:
+            return zone_name
+
+    return None
+```
+
 ## 🔹 Aligning car
 The alignment phase is critical for the parking algorithm to ensure that the robot parks accurately without colliding with other vehicles. Depending on the specific parking scenario, the alignment process varies. Below, we will explain the alignment process for each case where alignment is necessary, as well as when it's not needed.
 
@@ -67,6 +96,37 @@ The alignment phase is critical for the parking algorithm to ensure that the rob
 
 > In this scenario, the robot needs to park behind a reference car. The robot must align with the car in front to ensure smooth parking. Similar to the previous case, the robot needs to be aligned with the car in front to park accurately. It’s essential to ensure the robot doesn’t hit the car ahead as it moves backward into the space. This works similarly to the PARKING_2_CARS case. The robot first uses the front laser to detect the car in front and approach it. When the robot is close enough to the car, it switches to the back laser to verify alignment. If the back laser indicates that the robot is aligned correctly, it can proceed with the parking maneuver.
 
+```python
+def align_with_front_car(laser_front, laser_back, yaw,
+                         front_range=(0, 9), back_range=(165, 175),
+                         target_yaw=0.0, speed=0.5, front_detected=False):
+
+    vals_f = safe_values(laser_front)
+    vals_b = safe_values(laser_back)
+
+    if not vals_b:
+        v = speed
+        w = point_or(yaw, target_yaw)
+        return v, w, False, front_detected
+
+    if not front_detected:
+        front_vals = vals_f[front_range[0]:front_range[1]]
+        if not front_vals or not all(d != float('inf') for d in front_vals):
+            v = speed
+            w = point_or(yaw, target_yaw)
+            return v, w, False, False
+        else:
+            front_detected = True
+
+    back_vals = vals_b[back_range[0]:back_range[1]]
+    if not back_vals or all(d == float('inf') for d in back_vals):
+        v = speed
+        w = point_or(yaw, target_yaw)
+        return v, w, False, front_detected
+    else:
+        v, w = 0.0, 0.0
+        return v, w, True, front_detected
+```
 3. **PARKING_CAR_BACK: Parking in Front of a Reference Car**
 > In this case, the robot needs to park in front of a reference car. The robot needs to move forward to park in the space. In this scenario, the robot doesn’t need to align with the car in front. Instead, it passes the reference car, and once the robot has surpassed the car, it simply needs to drive forward into the space. The alignment is unnecessary because the robot is moving forward, not reversing into the spot. In this case the function "align_with_front_car" is not used.
 
@@ -107,5 +167,28 @@ Once the robot is between two cars, it adjusts its orientation to fit correctly 
 This state is the final stop after the robot has completed parking. The robot halts its movement, signaling the end of the parking process. It will remain in this state until a new task is assigned or the process is reset.
 
 ## 🔹 Comments
+* Orientation and Initial Position:
+The current code focuses on controlling the orientation of the robot, but not the position. While this works for maintaining the robot’s direction, a significant problem arises if the robot starts facing a direction that's far from its expected path. In such cases, the robot may attempt to correct its orientation, but if it drifts too much from its initial position, it might struggle to detect parking spots effectively, or it might not even see certain spots due to the changed perspective. A more robust approach would be to check the robot's initial position and ensure it’s within a specific range of the expected starting position before proceeding with the parking spot search. Once the robot is near or at the desired position, it can then begin searching for available spots. This would prevent the robot from missing parking spaces simply because its starting point was too far off.
+
+* Naming Conventions:
+The naming conventions used for the parking states—PARKING_CAR_FRONT and PARKING_CAR_BACK—can be a bit confusing. These names refer to the relative position of the reference car, but the actions the robot takes are the opposite of what the state names suggest.
+
+> PARKING_CAR_FRONT: This state refers to the robot parking behind a reference car, not in front of it. The robot will align itself with the car and then back up into the parking spot.
+
+> PARKING_CAR_BACK: This state refers to the robot parking in front of a reference car. In this case, the robot will drive forward to enter the parking space after it’s aligned with the spot.
+
+* Repetitive Code and Encapsulation:
+There are several sections of the code where the same logic is repeated in different states, particularly when dealing with laser data and checking whether a parking spot is available. This kind of repetitive code could lead to maintenance challenges and increases the risk of errors. To avoid repeating code, the logic for laser readings and parking spot detection could be encapsulated into a single function or set of functions. For example, a unified function could handle, checking for available parking spots based on laser data, verifying if a parking spot is valid, aligning the robot with the parking spot or reference car. This would make the code more modular and easier to maintain. Even if time constraints prevented this in the current iteration, it’s something to consider for future updates or improvements.
 
 ## 🔹 Results
+Scenario 1: Parking Behind a Car (PARKING_CAR_BACK)
+The car aligns with the vehicle behind and moves forward to park into the spot.
+[![Ver video en YouTube](https://img.youtube.com/vi/P22dJJrqPP4/0.jpg)](https://www.youtube.com/watch?v=P22dJJrqPP4)
+
+Scenario 2: Parking in Front of a Car (PARKING_CAR_FRONT)
+The car aligns with the vehicle in front and reverses into the parking spot.
+[![Ver video en YouTube](https://img.youtube.com/vi/bTLep0F81Wc/0.jpg)](https://www.youtube.com/watch?v=bTLep0F81Wc)
+
+Scenario 3: Parking Between Two Cars (PARKING_2_CARS)
+The car parks between two vehicles, adjusting its position and alignment to fit into the space.
+[![Ver video en YouTube](https://img.youtube.com/vi/lerhL8XYW28/0.jpg)](https://www.youtube.com/watch?v=lerhL8XYW28)
