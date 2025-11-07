@@ -2,6 +2,7 @@
 
 ## 🔹 Goal
 The goal of this code is to implement an autonomous parking system for a robot that can park in various parking scenarios. The robot uses laser sensors to detect parking spaces and other cars, and the algorithm allows the car to navigate into the spot, align with surrounding cars, and park.
+![car](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/autoparking/car.PNG)
 
 ## 🔹 Scenarios
 The parking algorithm is divided into three main situations, each with specific behavior depending on the number and position of reference cars:
@@ -32,8 +33,13 @@ The process of finding a parking spot is a critical first step in the parking al
 1. **Laser Data Collection:**
 The robot continuously collects data from its laser sensors (front, right, and back), which provide a detailed view of the surroundings. The right laser sensor, in particular, is used to scan the environment on the right side of the robot. This data helps the robot identify obstacles in the potential parking zones, which is essential for determining whether a space is free.
 
+![laser](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/autoparking/laseres.PNG)
+
+
 2. **Spot Validation:**
 Once the robot detects a potential parking area, it checks whether the space meets certain criteria. The robot evaluates the distance between obstacles using predefined thresholds. If the space is too narrow or obstructed, it is discarded as a potential parking spot. The robot uses the laser data to ensure there is enough room for the car to fit.
+
+![laser](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/autoparking/spot_laser.PNG)
 
 3. **Determining Parking Zones:**
 The robot divides the environment into four key zones for scanning. These zones are defined to ensure that the robot checks both proximity and position accurately. The right laser is used to scan each zone and determine if there is enough free space to park:
@@ -183,12 +189,15 @@ There are several sections of the code where the same logic is repeated in diffe
 ## 🔹 Results
 Scenario 1: Parking Behind a Car (PARKING_CAR_BACK)
 The car aligns with the vehicle behind and moves forward to park into the spot.
+
 [![Ver video en YouTube](https://img.youtube.com/vi/P22dJJrqPP4/0.jpg)](https://www.youtube.com/watch?v=P22dJJrqPP4)
 
 Scenario 2: Parking in Front of a Car (PARKING_CAR_FRONT)
 The car aligns with the vehicle in front and reverses into the parking spot.
+
 [![Ver video en YouTube](https://img.youtube.com/vi/bTLep0F81Wc/0.jpg)](https://www.youtube.com/watch?v=bTLep0F81Wc)
 
 Scenario 3: Parking Between Two Cars (PARKING_2_CARS)
 The car parks between two vehicles, adjusting its position and alignment to fit into the space.
+
 [![Ver video en YouTube](https://img.youtube.com/vi/lerhL8XYW28/0.jpg)](https://www.youtube.com/watch?v=lerhL8XYW28)
