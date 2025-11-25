@@ -107,6 +107,12 @@ This enables accurate positioning on the occupancy map and ensures that the robo
 
 ## 🔹 Path Planning
 
+The `plan_path function` is in charge of figuring out how the robot should move from a starting point to a destination without hitting any obstacles. To do this, it first defines a helper function called `isStateValid`, which checks whether a position on the map is safe. When the robot is moving normally, only a small area around the robot is checked. However, when it is carrying a shelf, a larger area is used to match the size of the shelf, making sure the robot won’t collide with anything on the way back.
+
+After that, the function sets up a 2D space that represents all possible positions the robot can take on the map. It then tells the planner where the robot starts and where it needs to go. The planner used is RRT*, which tries to find a good path that avoids obstacles and stays as short as possible.
+
+The planner is given up to 10 seconds to find a valid path. If it succeeds, the path is simplified to remove unnecessary points, and then returned as a list of coordinates the robot will follow. If no safe path is found, the function returns `None`.
+
 ![robot](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/amazon_warehouse/path.PNG)
 
 ## 🔹 Geometry
@@ -148,12 +154,6 @@ The code implements this by computing a bounding box (or radius) around the robo
 ```
 
 ![robot](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/amazon_warehouse/estanteria_encima.PNG)
-
-## 🔹 OMPL
-
-```python
-
-```
 
 ## 🔹 Following Objectives
 
