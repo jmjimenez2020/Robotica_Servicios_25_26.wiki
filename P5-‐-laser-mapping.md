@@ -102,13 +102,85 @@ Finally, `get_occupancy_map()` converts log‑odds back to image‑ready values:
 
 This probabilistic approach allows the robot to build an increasingly accurate map of the warehouse, even in the presence of noise and partial observations.
 
+![robot](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/laser_mapping/mapa_perimetro.png)
+
 ## 🔹 Exploration  
 
-![robot](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/laser_mapping/mapa_perimetro.png)
+The exploration process consists of two main phases: **perimeter following** and **frontier-based exploration**.
+
+### 1. Perimeter Following (FSM-Based Navigation)
+
+The robot first performs a full perimeter sweep of the environment using a Finite State Machine (FSM). This system divides its behavior into several states, such as:
+
+* **INIT / TURN** – Aligning the robot to a cardinal direction.
+
+* **APPROACH_WALL** – Moving forward until detecting a nearby wall.
+
+* **TURN_LEFT / TURN_RIGHT** – Adjusting orientation to maintain wall following.
+
+* **FOLLOW_WALL** – Navigating consistently while keeping the wall on one side.
+
+* **ADVANCE_AFTER_LOST / CHECK_RIGHT_AGAIN** – Handling situations where the wall temporarily disappears.
+
+This perimeter traversal allows the robot to gather initial map data while keeping control stable and predictable around obstacles and walls.
+
+![robot](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/laser_mapping/rutas_perimetro.png)
+
+### 2. Frontier-Based Exploration
+
+Once the perimeter loop is complete, the robot transitions into **frontier exploration**, which focuses on discovering unknown areas.
+
+A frontier is defined as:
+
+> A free cell located adjacent to at least one unknown cell.
+
+These points are valuable because they represent the boundary between known and unexplored regions.
+
+The robot:
+
+1. Detects all frontier cells using the occupancy grid.
+
+2. Selects a suitable frontier target (in this case, the farthest one).
+
+3. Converts the frontier location into world coordinates.
+
+4. Navigates toward it using direct motion or A* path planning when needed.
+
+By iteratively moving to frontiers, the robot progressively expands its map until no unexplored areas remain.
+```python
+def update_plan_map():
+    plan_map[:]=0
+    for gy in range(GRID_H):
+        for gx in range(GRID_W):
+            y0, x0 = gy*CELL_SIZE, gx*CELL_SIZE
+            y1, x1 = min(y0+CELL_SIZE, MAP_H), min(x0+CELL_SIZE, MAP_W)
+            cell = logodds[y0:y1, x0:x1]
+
+            # Si hay algún pixel desconocido
+            if np.any(cell == 0.0):
+                plan_map[gy,gx] = 2      # desconocido
+            # Si todos los píxeles son libres
+            
+            if np.all(cell < 0.0):
+                plan_map[gy,gx] = 0      # libre
+            # Si hay al menos un píxel ocupado y ningún desconocido
+            
+            if np.any(cell > 0.0):
+                plan_map[gy,gx] = 1      # obstáculo
+
+def detect_frontiers(min_unknown_neighbors=2):
+    frontiers = []
+    for gy in range(GRID_H):
+        for gx in range(GRID_W):
+            if plan_map[gy,gx]==0:
+                vecinos = plan_map[max(0,gy-1):gy+2, max(0,gx-1):gx+2]
+                if np.sum(vecinos==2) >= min_unknown_neighbors:
+                    frontiers.append((gx, gy))
+    return frontiers
+```
 
 ## 🔹 Movement
 
-![robot](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/laser_mapping/rutas_perimetro.png)
 
 ## 🔹 Comments
 
