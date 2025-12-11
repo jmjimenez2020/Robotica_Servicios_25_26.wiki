@@ -108,7 +108,7 @@ This probabilistic approach allows the robot to build an increasingly accurate m
 
 The exploration process consists of two main phases: **perimeter following** and **frontier-based exploration**.
 
-### 1. Perimeter Following (FSM-Based Navigation)
+### 🟡 Perimeter Following (FSM-Based Navigation)
 
 The robot first performs a full perimeter sweep of the environment using a Finite State Machine (FSM). This system divides its behavior into several states, such as:
 
@@ -126,7 +126,7 @@ This perimeter traversal allows the robot to gather initial map data while keepi
 
 ![robot](https://raw.githubusercontent.com/jmjimenez2020/Robotica_Servicios_25_26/main/media/laser_mapping/rutas_perimetro.png)
 
-### 2. Frontier-Based Exploration
+### 🟡 Frontier-Based Exploration
 
 Once the perimeter loop is complete, the robot transitions into **frontier exploration**, which focuses on discovering unknown areas.
 
@@ -181,9 +181,80 @@ def detect_frontiers(min_unknown_neighbors=2):
 
 ## 🔹 Movement
 
+The robot's movement strategy is divided into two main stages: **perimeter motion control** and **navigation toward frontier points**.
+
+```python
+def goTo(wx, wy):
+    px, py = world_to_map(wx, wy)
+    if px is None or py is None: return False
+    gx, gy = int(px//CELL_SIZE), int(py//CELL_SIZE)
+
+    pose = HAL.getPose3d()
+    px_r, py_r = world_to_map(pose.x, pose.y)
+    gx_r, gy_r = int(px_r//CELL_SIZE), int(py_r//CELL_SIZE)
+
+    if is_direct_path_free_cells((gx_r, gy_r), (gx, gy)):
+        return goToPID(wx, wy)
+    else:
+        path = a_star((gx_r, gy_r), (gx, gy))
+        if path is None: return False
+        for gx_step, gy_step in path:
+            wx_step, wy_step = map_to_world(gx_step*CELL_SIZE + CELL_SIZE/2,
+                                            gy_step*CELL_SIZE + CELL_SIZE/2)
+            if not goToPID(wx_step, wy_step):
+                return False
+        return True
+```
+
+### 🟡 Perimeter Movement Control
+
+During the perimeter-following stage, the robot uses a combination of **PID-based angular control** and simple forward velocity commands. The goal is to keep the robot aligned with the environment’s boundaries while maintaining a stable trajectory.
+
+* **Angular PID control** adjusts the robot’s rotation to reach a desired yaw.
+
+* Forward speed remains constant unless an obstacle appears.
+
+* When the laser detects a close wall, the robot transitions between FSM states to correct its heading.
+
+This controlled movement enables the robot to trace the warehouse’s perimeter smoothly while continuously updating the occupancy map.
+
+### 🟡 Movement Toward Frontier Points
+
+Once the robot enters the frontier exploration phase, movement becomes goal-oriented.
+
+Two navigation layers are used:
+
+**Direct PID Navigation (goToPID)**
+
+If the path from the robot’s current position to the selected frontier is free of obstacles, the robot:
+
+* Computes the direction toward the target.
+
+* Uses a PID controller for both linear and angular velocities.
+
+* Continuously updates the map while moving.
+
+This allows precise motion without overcomplicated planning.
+
+**A Path Planning (goTo)***
+
+If obstacles block the direct path, the robot switches to **A*** search on the grid map. The planner:
+
+* Generates a sequence of intermediate grid cells leading to the target.
+
+* Converts each grid cell back into world coordinates.
+
+* Uses `goToPID()` to move between each waypoint.
+
+This combination guarantees that the robot can navigate safely and efficiently, even in cluttered areas, ensuring reliable exploration until all frontiers have been visited.
 
 ## 🔹 Comments
 
+I had a problem with the path generated, as the robot tries to reach a point, which is a frontier point, that is correct, but it tries to cross an obstacle, instead of going through intermidiate positions. However, in this case, following the walls is good enough to cover almost all the map. Correcting the path planning part would make this code more robust.
+
+
 ## 🔹 Results
+
+This is a video of the algorithm performing the perimeter part in 5x speed.
 
 [![Ver video en YouTube](https://img.youtube.com/vi/_p_o4ZffwUA/0.jpg)](https://www.youtube.com/watch?v=_p_o4ZffwUA)
