@@ -124,7 +124,43 @@ If this happens at a moment when a tag was previously detected, the process is n
 ```
 
 ## 🔹 PnP
+The function first checks whether a tag is detected. If no tag is present, it returns None. If a tag is detected, the 3D coordinates of its corners are defined relative to the tag’s own reference frame, assuming it lies on the XY plane. These points are then matched with the corresponding 2D image points extracted from the camera image.
 
+Using these 3D-2D correspondences, the PnP algorithm computes the rotation and translation that describe the tag’s pose in the camera frame. This information is then converted into a 4×4 homogeneous transformation matrix, combining rotation and translation, which can be used later to calculate the robot’s position relative to the world.
+
+```python
+def compute_pnp(closest_tag, camera_matrix, dist_coeffs, tag_size=0.24):
+    # Define 3D coordinates of the tag corners in its own frame (Z=0, tag in XY plane)
+    half_size = tag_size / 2
+    object_points = np.array([
+        [-half_size, -half_size, 0],
+        [ half_size, -half_size, 0],
+        [ half_size,  half_size, 0],
+        [-half_size,  half_size, 0]
+    ], dtype=np.float32)
+
+    # Get corresponding 2D image points from the detected tag
+    image_points = closest_tag.corners.astype(np.float32)
+
+    # Solve the PnP problem to estimate rotation (rvec) and translation (tvec)
+    success, rvec, tvec = cv2.solvePnP(
+        object_points,
+        image_points,
+        camera_matrix,
+        dist_coeffs,
+        flags=cv2.SOLVEPNP_ITERATIVE
+    )
+
+    # Convert rotation vector to a 3x3 rotation matrix
+    R, _ = cv2.Rodrigues(rvec)
+
+    # Build 4x4 transformation matrix from camera to tag
+    RT_cam_tag = np.eye(4)
+    RT_cam_tag[:3, :3] = R
+    RT_cam_tag[:3, 3] = tvec.flatten()
+
+    return RT_cam_tag
+```
 ## 🔹 Computing Robot Pose
 With PnP, what we have done is calculate an RT (rotation-translation) matrix, so we need to combine several of these to extract the robot’s position in the world. First, we obtain the position of the tag we are currently observing in the world as an RT matrix as well, since the goal is to multiply all the RT matrices we have and from there obtain the estimated position.
 
